@@ -34,8 +34,8 @@ concurrency:
 jobs:
   release:
     # Pinned to a reviewed kit commit, never @main (it runs with contents: write).
-    # 8fb9911 = kit main 2026-12-01: source mode (source_repo + SOURCE_TOKEN or SOURCE_DEPLOY_KEY).
-    uses: entro314-labs/tauri-release-kit/.github/workflows/release.yml@8fb99110b9eabc3223300a6bd15e001ce1b89a9e
+    # 335db2d = kit main 2026-12-01: source mode, SPDX-only SBOM.
+    uses: entro314-labs/tauri-release-kit/.github/workflows/release.yml@335db2d9a9fadab6ee8b552cc5006321d855b5de
     permissions:
       contents: write
       pull-requests: write
@@ -54,8 +54,8 @@ jobs:
       source_repo: 'entro314-labs/emuhub'
       build_targets: ${{ inputs.build_targets || github.event.client_payload.build_targets || '' }}
       # deb + rpm + AppImage on both Linux legs (the kit default). The RPM is
-      # the only Linux artifact Tauri can sign, and the deb is what the flatpak
-      # and AUR jobs below repack.
+      # the only Linux artifact Tauri can sign, and the deb is what the AUR
+      # job below repacks.
       linux_bundles: 'deb,rpm,appimage'
       # Homebrew: the kit lowercases the token, so stable → `emuhub`,
       # prereleases → `emuhub@alpha` / `emuhub@beta` (requires the
@@ -70,37 +70,13 @@ jobs:
       bundle_identifier: 'com.emuhub.desktop'
     secrets: inherit
 
-  # Flatpak, built by repacking the .deb the release above published. Skips
-  # itself with a warning if that .deb is absent, so it can never retroactively
-  # fail a release that already shipped.
-  flatpak:
-    needs: release
-    uses: entro314-labs/tauri-release-kit/.github/workflows/flatpak.yml@8fb99110b9eabc3223300a6bd15e001ce1b89a9e
-    permissions:
-      contents: write
-    with:
-      tag: ${{ inputs.tag || github.event.client_payload.tag }}
-      source_repo: 'entro314-labs/emuhub'
-      # Must equal tauri.conf.json > identifier.
-      app_id: 'com.emuhub.desktop'
-      product_name: 'EmuHub'
-      arches: 'x86_64,aarch64'
-      metainfo: 'flatpak.metainfo.xml'
-      # The app builds with tauri's `tray-icon` feature, so the Flatpak needs
-      # the two tray permissions. The alternative is
-      # TrayIconBuilder::temp_dir_path() into the app cache dir, which needs
-      # none — worth doing before a Flathub submission, where every permission
-      # is questioned.
-      tray_icon: true
-    secrets: inherit
-
   # Arch User Repository. Without the AUR_SSH_PRIVATE_KEY secret this renders
   # and validates the PKGBUILD (checksums, sources, .SRCINFO, namcap) and
   # uploads it as an artifact without publishing — which is the right way to
   # run it until the key exists.
   aur:
     needs: release
-    uses: entro314-labs/tauri-release-kit/.github/workflows/aur.yml@8fb99110b9eabc3223300a6bd15e001ce1b89a9e
+    uses: entro314-labs/tauri-release-kit/.github/workflows/aur.yml@335db2d9a9fadab6ee8b552cc5006321d855b5de
     with:
       tag: ${{ inputs.tag || github.event.client_payload.tag }}
       # The -bin suffix is required by Arch for prebuilt binaries.
@@ -119,7 +95,7 @@ jobs:
   arch-repo:
     needs: release
     if: ${{ !cancelled() && needs.release.outputs.published == 'true' }}
-    uses: entro314-labs/tauri-release-kit/.github/workflows/arch-repo.yml@8fb99110b9eabc3223300a6bd15e001ce1b89a9e
+    uses: entro314-labs/tauri-release-kit/.github/workflows/arch-repo.yml@335db2d9a9fadab6ee8b552cc5006321d855b5de
     permissions:
       contents: read
     with:
